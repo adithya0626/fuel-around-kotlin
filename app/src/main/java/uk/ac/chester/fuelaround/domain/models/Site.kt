@@ -78,3 +78,6 @@ class Site (
         )
     }
 }
+
+@Serializable
+data class SitesResponse(val stations: List<Site>)
