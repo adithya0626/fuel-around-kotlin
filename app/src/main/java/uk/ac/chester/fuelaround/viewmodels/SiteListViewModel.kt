@@ -5,10 +5,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import uk.ac.chester.fuelaround.data.SettingsRepository
 import uk.ac.chester.fuelaround.data.SiteService
 import uk.ac.chester.fuelaround.data.UserLocationManager
+import uk.ac.chester.fuelaround.domain.PriceClassifier
+import uk.ac.chester.fuelaround.domain.models.FuelType
 import uk.ac.chester.fuelaround.domain.models.Site
 import java.time.Instant
 
@@ -36,5 +43,45 @@ class SiteListViewModel(application: Application) : AndroidViewModel(application
     }
     fun toggleShowFavourites() {
         _showFavourites.value = !_showFavourites.value
+    }
+
+    private val priceClassifier = PriceClassifier()
+
+    val maxDistanceMiles: StateFlow<Double> = SettingsRepository.maxDistanceMiles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 5.0)
+    fun updateMaxDistanceMiles(miles: Double) {
+        viewModelScope.launch {
+            SettingsRepository.saveMaxDistanceMiles(miles)
+        }
+    }
+
+    val sortByPrice: StateFlow<Boolean> = SettingsRepository.sortByPrice
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    fun updateSortByPrice(sortByPrice: Boolean){
+        viewModelScope.launch {
+            SettingsRepository.saveSortByPrice(sortByPrice)
+        }
+    }
+
+    val selectedFuel: StateFlow<FuelType> = SettingsRepository.selectedFuelType
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FuelType.E10)
+    fun updateSelectedFuel(type: FuelType){
+        viewModelScope.launch {
+            SettingsRepository.saveSelectedFuelType(type)
+        }
+    }
+
+    //not using MutableSet because it complicates saving
+    private val favourites: StateFlow<Set<String>> = SettingsRepository.favourites
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    fun toggleFavourite(siteId: String){
+        val updatedSet = if (siteId in favourites.value){
+            favourites.value - siteId
+        } else {
+            favourites.value + siteId
+        }
+        viewModelScope.launch {
+            SettingsRepository.saveFavourites(updatedSet)
+        }
     }
 }
