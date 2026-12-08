@@ -1,6 +1,9 @@
 package uk.ac.chester.fuelaround.viewmodels
 
+import android.Manifest
 import android.app.Application
+import android.location.Location
+import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import uk.ac.chester.fuelaround.data.SettingsRepository
@@ -83,5 +87,25 @@ class SiteListViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             SettingsRepository.saveFavourites(updatedSet)
         }
+    }
+
+    val deviceLocation: StateFlow<Location?> = locationManager.location
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val hasLocation: StateFlow<Boolean> = combine(deviceLocation) { args -> args[0] != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    @RequiresPermission(anyOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
+    fun useDeviceLocation() {
+        locationManager.start(getApplication())
+    }
+
+    private fun calculateDistanceTo(site: Site): Double? {
+        val loc = deviceLocation.value ?: return null
+        val siteLoc = Location("").apply {
+            latitude = site.location.latitude
+            longitude = site.location.longitude
+        }
+        return loc.distanceTo(siteLoc).toDouble()
     }
 }
