@@ -21,6 +21,8 @@ import uk.ac.chester.fuelaround.data.UserLocationManager
 import uk.ac.chester.fuelaround.domain.PriceClassifier
 import uk.ac.chester.fuelaround.domain.models.FuelType
 import uk.ac.chester.fuelaround.domain.models.Site
+import uk.ac.chester.fuelaround.domain.models.SiteFilter
+import uk.ac.chester.fuelaround.domain.models.filterBy
 import java.time.Instant
 
 class SiteListViewModel(application: Application) : AndroidViewModel(application) {
@@ -107,5 +109,47 @@ class SiteListViewModel(application: Application) : AndroidViewModel(application
             longitude = site.location.longitude
         }
         return loc.distanceTo(siteLoc).toDouble()
+    }
+
+    fun isFavourite(siteId: String) : Boolean {
+        return favourites.value.contains(siteId)
+    }
+
+    val displayedSites: StateFlow<List<Site>> = combine(
+        _sites,
+        _searchText,
+        _showFavourites,
+        maxDistanceMiles,
+        sortByPrice,
+        selectedFuel,
+        deviceLocation,
+        favourites //although not used, if not observed favourites will not work
+    ) { args ->
+        val allSites = args[0] as List<Site>
+        val search = args[1] as String
+        val showFavs = args[2] as Boolean
+        val distance = args[3] as Double
+        val sort = args[4] as Boolean
+        val fuel = args[5] as FuelType
+        val loc = args[6] as Location?
+        // If we don't have a location or sites yet, show nothing.
+        if (loc == null || allSites.isEmpty()) return@combine emptyList<Site>()
+        val filter = SiteFilter(fuel, search, distance, showFavs, sort)
+
+        allSites.filterBy(
+            filter = filter,
+            isFavourite = { id -> favourites.value.contains(id) },
+            distanceTo = { site -> calculateDistanceTo(site) ?: 0.0 }
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun rowModelFor(site: Site): SiteRowModel {
+        return SiteRowModel(
+            site,
+            selectedFuel.value,
+            priceClassifier.getBracket(site.priceForFuelType(selectedFuel.value), selectedFuel.value, displayedSites.value),
+            calculateDistanceTo(site),
+            isFavourite(site.id)
+        )
     }
 }
