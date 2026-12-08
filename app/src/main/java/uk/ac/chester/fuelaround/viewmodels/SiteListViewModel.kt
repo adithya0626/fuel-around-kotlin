@@ -23,6 +23,7 @@ import uk.ac.chester.fuelaround.domain.models.FuelType
 import uk.ac.chester.fuelaround.domain.models.Site
 import uk.ac.chester.fuelaround.domain.models.SiteFilter
 import uk.ac.chester.fuelaround.domain.models.filterBy
+import java.time.Duration
 import java.time.Instant
 
 class SiteListViewModel(application: Application) : AndroidViewModel(application) {
@@ -151,5 +152,27 @@ class SiteListViewModel(application: Application) : AndroidViewModel(application
             calculateDistanceTo(site),
             isFavourite(site.id)
         )
+    }
+
+    fun load(force: Boolean = false) {
+        viewModelScope.launch {
+            if (isLoading) return@launch
+            val refreshInterval = Duration.ofMinutes(30) //import java.time.Duration for this, not the Kotlin version
+            if (!force && lastLoad != null && Duration.between(lastLoad, Instant.now()) < refreshInterval) return@launch
+            isLoading = true
+            try {
+                val newSites = service.fetchAllSites()
+                priceClassifier.clear() // Clear cache so brackets are recalculated for new data
+                _sites.value = newSites
+                didLoadOnce = true
+                lastLoad = Instant.now()
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    override fun onCleared() {
+        locationManager.stop()
     }
 }
