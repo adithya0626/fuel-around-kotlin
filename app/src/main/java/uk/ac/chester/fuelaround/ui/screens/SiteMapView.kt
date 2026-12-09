@@ -97,7 +97,7 @@ fun SiteMapView(
             factory = { context ->
                 MapView(context).apply {
                     setMultiTouchControls(true)
-                    controller.setZoom(4.0)
+                    controller.setZoom(20.0)
                     controller.setCenter(
                         GeoPoint(
                             coordinate.latitude,
